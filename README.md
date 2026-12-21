@@ -103,13 +103,14 @@ systemd: daily-planner.service
 * **Personal Sync nicht vorkonfiguriert:** Google-Drive-/Dropbox-Sync braucht eigene OAuth-Client-IDs (Build-Variablen) und HTTPS-Redirect-URIs (siehe Upstream `docs/PERSONAL_SYNC.md`).
 * **Name/Logo:** Der Code ist MIT-lizenziert, der Name „Daily Planner by Ben Morin“ und das Logo aber nicht. Für eine öffentliche eigene Kopie anderen Namen/Logo verwenden (siehe `TRADEMARKS.md` im Upstream).
 * **NodeSource:** Node.js 22 kommt vom offiziellen NodeSource-Repo (`setup_22.x`), da Debian 13 nur ein älteres Node mitbringt.
+* **Konsolen-Hinweis auf reinem HTTP:** Über `http://<CT-IP>:8080` melden Chromium-Browser „The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy“ – Browser ignorieren COOP außerhalb von HTTPS. Kein Funktionsfehler; mit TLS-Reverse-Proxy verschwindet die Meldung.
 
 ## Dateien in diesem Repo
 
 ```
 install/dailyplanner.sh        Host-Installer = Ziel des One-Liners
 deploy/dailyplanner.service    systemd-Unit (Quelle der Wahrheit; Installer schreibt identische Unit)
-harness/run.sh                 Mock-Harness (40 Fälle, 221 Assertions) gegen gemockte Proxmox-/CT-Umgebung
+harness/run.sh                 Mock-Harness (40 Fälle, 222 Assertions) gegen gemockte Proxmox-/CT-Umgebung
 harness/ui_check.py            Playwright-Mobile-Check (320–430 px, alle Ansichten/Modals)
 README.md                      diese Datei
 LICENSE                        MIT (Installer)
@@ -121,16 +122,24 @@ LICENSE                        MIT (Installer)
 
 ```bash
 bash harness/run.sh
-# Ergebnis: 221 bestanden, 0 fehlgeschlagen (40 Fälle)
+# Ergebnis: 222 bestanden, 0 fehlgeschlagen (40 Fälle)
 ```
 
 Abgedeckt: Argument-/Eingabevalidierung (`--id`, `--port`, `--cores`, `--memory`, `--disk`, `--hostname`, `--ip`, `--version`, unbekannte Optionen), Storage-Auswahl (Thin-Pool mit Reserve, `local`-Fallback, kein Platz, explizit), Template-Auswahl (Debian 13/12-Fallback, Download, Download-Fehler), `pct create`-Argumente (Netz, Rootfs, Features, onboot, tags), NodeSource-/apt-/git-Clone-/Build-Ablauf, systemd-Unit (Vergleich mit `deploy/dailyplanner.service`), Mobile-CSS-Patch in allen vier Stylesheets, Health-Check, Status (auch Port-Erkennung aus Unit), Update (fetch/reset/Build/Restart, gestoppter CT, fehlendes Ziel), Idempotenz, `--uninstall` (mit/ohne `--yes`), `bash -c`-Aufrufmuster (`$0`-Fallback), interaktive Abfragen und Fehlerketten (create/build/health/clone/template).
 
 `bash -n install/dailyplanner.sh` und `shellcheck -S warning install/dailyplanner.sh` sind sauber.
 
-### Live-Test
+### Live-Test (2026-12-21, ProxSmartHome 10.120.1.11, Proxmox VE 9.1.1)
 
-_Ausstehend – wird nach dem Test über den veröffentlichten GitHub-One-Liner auf ProxSmartHome hier mit Datum, CT-ID, IP, Exit-Codes, Reboot-, Update- und Mobile-Ergebnis ergänzt._
+**Real über den veröffentlichten GitHub-One-Liner getestet** (`raw.githubusercontent.com/HatchetMan111/DailyPlannerServer/main/install/dailyplanner.sh`, SHA-256 identisch mit lokalem Stand; Installer-Commit `1d43f84`, Upstream `bemorin/planner @ a291bab`, v1.40.2):
+
+- **Frischer Install** (`-- --non-interactive --id 122`) → **Exit 0**; CT **122 `daily-planner`** @ **10.120.1.132:8080** (DHCP), 1 vCPU / 512 MB RAM / 4 GB Disk, `unprivileged: 1`, `onboot: 1`, `rootfs: local:122/vm-122-disk-0.raw,size=4G` (Storage `local`, da `local-lvm` die 25 %-Reserve nicht erfüllte), Node.js **v22.24.0**, Upstream-Build inkl. Mobile-CSS-Patch.
+- **Service/HTTP:** `systemctl is-active daily-planner` = `active`; `GET /` = **HTTP 200** („Daily Planner“); `--status --id 122` → Exit 0, Version `1.40.2 (a291bab)`.
+- **Reboot-Test** (`pct reboot 122`): Service wieder `active`, IP unverändert **10.120.1.132**, HTTP **200**, `onboot: 1`.
+- **Update-Test** (derselbe One-Liner mit `-- --update --id 122`, Commit `1d43f84`): **Exit 0**; `git fetch/reset` auf `a291bab`, `node scripts/build.mjs` neu, Service-Restart, HTTP **200**, Mobile-CSS-Patch in allen vier Stylesheets erneut vorhanden (`styles.css`, `welcome/landing.css`, `contact/contact.css`, `legal/legal.css`).
+- **Uninstall-Test** (derselbe One-Liner mit `-- --uninstall --id 122 --yes`): **Exit 0**, CT 122 gestoppt und mit `pct destroy --purge` entfernt; anschließend frisch neu installiert (ID 122 wiederverwendet). **CT 122 bleibt als Live-Instanz laufen** (auf Wunsch, `onboot: 1`).
+- **UI-Mobile-Check live** (`harness/ui_check.py` gegen `http://10.120.1.132:8080`): **210 Prüfungen bestanden, 0 Probleme** bei 320/360/375/390/414/430 px über Welcome-Seite, Onboarding-Modal, Day-/Week-Ansicht, Suche, More-Menü, Contact, Legal, Privacy und Terms – kein horizontales Scrollen (`scrollWidth ≤ innerWidth`, `scrollX = 0`), `html` `overflow-x: clip` / `overscroll-behavior-x: none`, alle sichtbaren Eingabefelder ≥ 16 px, keine Überläufer, keine App-Fehler. (Der reine HTTP-Hinweis zu ignoriertem COOP wird gefiltert; siehe Stolpersteine.) Lokal gegen den Production-Build: ebenfalls **210/210**.
+- Harness-Läufe auf dem Host: Logs unter `/root/dailyplanner-install2-*.log`, `/root/dailyplanner-update2-*.log`, `/root/dailyplanner-uninstall-*.log`.
 
 ## Lizenz
 

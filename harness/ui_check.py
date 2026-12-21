@@ -32,6 +32,12 @@ HEIGHT = 844
 ISSUES: list[str] = []
 PASSED = 0
 
+# Auf reinem HTTP (CT-IP ohne TLS) ignorieren Browser COOP und melden das in
+# der Konsole – kein App-Fehler; über HTTPS ist die Meldung weg.
+BENIGN_CONSOLE = (
+    "The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy",
+)
+
 
 def ok(msg: str) -> None:
     global PASSED
@@ -165,7 +171,12 @@ def run() -> None:
             errors: list[str] = []
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-            page.on("console", lambda m: errors.append(f"console: {m.text}") if m.type == "error" else None)
+            page.on(
+                "console",
+                lambda m: errors.append(f"console: {m.text}")
+                if m.type == "error" and not any(x in m.text for x in BENIGN_CONSOLE)
+                else None,
+            )
 
             # 1) Welcome-Seite (erster Besuch ohne localStorage leitet / → /welcome/)
             page.goto(BASE + "/welcome/", wait_until="networkidle")
