@@ -675,7 +675,7 @@ verify() {
 # ── Zusammenfassung ─────────────────────────────────────────────────────────
 summary() {
   local sha ver onboot rootfs
-  sha=$(pct exec "$CT_ID" -- git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null | tr -d '\r' || true)
+  sha=$(pct exec "$CT_ID" -- runuser -u "$APP_USER" -- git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null | tr -d '\r' || true)
   ver=$(pct exec "$CT_ID" -- awk -F'"' '/"version"/{print $4; exit}' "$APP_DIR/package.json" 2>/dev/null | tr -d '\r' || true)
   onboot=$(pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^onboot:/{print $2; exit}' || true)
   rootfs=$(pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^rootfs:/{print $2; exit}' || true)
@@ -789,7 +789,7 @@ status_script() {
     if (( ! PORT_EXPLICIT )); then
       PORT=$(detect_port)
     fi
-    sha=$(pct exec "$CT_ID" -- git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null | tr -d '\r' || true)
+    sha=$(pct exec "$CT_ID" -- runuser -u "$APP_USER" -- git -C "$APP_DIR" rev-parse --short HEAD 2>/dev/null | tr -d '\r' || true)
     ver=$(pct exec "$CT_ID" -- awk -F'"' '/"version"/{print $4; exit}' "$APP_DIR/package.json" 2>/dev/null | tr -d '\r' || true)
     http=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
       "http://${ip}:${PORT}${HEALTH_PATH}" 2>/dev/null || true)
