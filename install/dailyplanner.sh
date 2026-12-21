@@ -730,6 +730,7 @@ update_script() {
     pct start "$CT_ID"
   fi
   wait_for_container
+  CURRENT_STAGE="Update"
   if (( ! PORT_EXPLICIT )); then
     PORT=$(detect_port)
   fi
@@ -742,9 +743,8 @@ if [[ ! -d "$APP_DIR/.git" ]]; then
   echo "Keine Daily-Planner-Installation unter ${APP_DIR} gefunden." >&2
   exit 1
 fi
-cd "$APP_DIR"
-git fetch --depth 1 origin "$REF"
-git reset --hard FETCH_HEAD
+runuser -u "$APP_USER" -- git -C "$APP_DIR" fetch --depth 1 origin "$REF"
+runuser -u "$APP_USER" -- git -C "$APP_DIR" reset --hard FETCH_HEAD
 chown -R "${APP_USER}:${APP_USER}" "$APP_DIR"
 runuser -u "$APP_USER" -- bash -c "cd '$APP_DIR' && node scripts/build.mjs"
 for css in "$APP_DIR/dist/styles.css" "$APP_DIR/dist/welcome/landing.css" "$APP_DIR/dist/contact/contact.css" "$APP_DIR/dist/legal/legal.css"; do

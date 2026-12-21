@@ -963,6 +963,7 @@ echo "1" > "$HS/ct_150.onboot"; echo "local:150/vm-150-disk-0,size=4G" > "$HS/ct
 ec=$(run_installer --update --id 150); assert_nonzero "$ec"
 assert_out "Keine Daily-Planner-Installation unter"
 assert_out "FEHLER"
+assert_out "Phase     : Update"
 
 t "Idempotent: erneuter Install-Lauf auf eigenem CT → automatisch Update"
 reset_state
